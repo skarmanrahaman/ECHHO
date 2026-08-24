@@ -1,0 +1,1035 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Personal Message</title>
+  <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Pacifico&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      /* Premium Dark Theme */
+      --bg-main: #0B0E14; 
+      --bg-glass: rgba(11, 14, 20, 0.75);
+      --bg-card: rgba(255, 255, 255, 0.03);
+      --bg-input: rgba(255, 255, 255, 0.06);
+      
+      /* Vibrant Sunset Gradient */
+      --accent-grad: linear-gradient(135deg, #FF416C, #FF4B2B);
+      --accent-glow: rgba(255, 65, 108, 0.4);
+      --accent-solid: #FF416C;
+      
+      --text-main: #F3F4F6;
+      --text-muted: #9CA3AF;
+      --border-color: rgba(255, 255, 255, 0.08);
+      
+      /* Messages */
+      --msg-sent: linear-gradient(135deg, #FF416C, #FF4B2B);
+      --msg-recv: rgba(255, 255, 255, 0.08);
+    }
+
+    [data-theme="light"] {
+      --bg-main: #F9FAFB;
+      --bg-glass: rgba(249, 250, 251, 0.85);
+      --bg-card: #FFFFFF;
+      --bg-input: rgba(0, 0, 0, 0.05);
+      --text-main: #111827;
+      --text-muted: #6B7280;
+      --border-color: rgba(0, 0, 0, 0.1);
+      --msg-recv: #FFFFFF;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { background: var(--bg-main); color: var(--text-main); display: flex; justify-content: center; align-items: center; height: 100vh; overflow: hidden; transition: background 0.4s ease; }
+    .hidden { display: none !important; }
+
+    /* Stylish Brand Title */
+    .brand-title {
+      font-family: 'Pacifico', cursive;
+      font-size: 38px;
+      background: var(--accent-grad);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      letter-spacing: 1px;
+      padding-bottom: 12px;
+      filter: drop-shadow(0px 4px 8px var(--accent-glow));
+    }
+
+    /* Auth Screen with Glassmorphism */
+    .auth-container { 
+      background: var(--bg-card); 
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      padding: 40px 28px; 
+      border-radius: 24px; 
+      width: 90%; 
+      max-width: 400px; 
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.5), inset 0 1px 1px rgba(255,255,255,0.1);
+      border: 1px solid var(--border-color);
+      animation: floatIn 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    
+    @keyframes floatIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+    .auth-tabs { display: flex; margin: 24px 0; background: var(--bg-input); border-radius: 12px; padding: 6px; }
+    .tab-btn { flex: 1; padding: 12px; border: none; background: transparent; color: var(--text-muted); cursor: pointer; border-radius: 8px; font-weight: 600; font-size: 14px; transition: 0.3s ease; }
+    .tab-btn.active { background: var(--bg-main); color: var(--text-main); box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
+    
+    input, select { width: 100%; padding: 16px; margin: 8px 0; border-radius: 14px; border: 1px solid var(--border-color); outline: none; font-size: 15px; background: var(--bg-input); color: var(--text-main); transition: 0.3s; }
+    input:focus { border-color: var(--accent-solid); box-shadow: 0 0 0 3px var(--accent-glow); }
+    
+    /* Modern Soft Buttons */
+    button { 
+      width: 100%; padding: 16px; margin: 12px 0; border-radius: 14px; border: none; outline: none; font-size: 16px;
+      background: var(--accent-grad); color: #fff; font-weight: 600; cursor: pointer; 
+      transition: all 0.2s cubic-bezier(0.25, 0.8, 0.25, 1);
+      box-shadow: 0 8px 20px var(--accent-glow);
+    }
+    button:active { transform: scale(0.96); box-shadow: 0 4px 10px var(--accent-glow); }
+
+    /* Mobile Sliding Layout */
+    #app-container { display: flex; width: 100vw; height: 100vh; background: var(--bg-main); position: relative; overflow: hidden; }
+    
+    #sidebar { 
+      width: 100%; height: 100%; flex-shrink: 0; background: var(--bg-main); 
+      display: flex; flex-direction: column; transition: transform 0.4s cubic-bezier(0.25, 1, 0.5, 1); 
+      z-index: 10;
+    }
+    
+    #chat-main { 
+      width: 100%; height: 100%; flex-shrink: 0; position: absolute; top: 0; left: 100%; 
+      display: flex; flex-direction: column; background: var(--bg-main); 
+      transition: transform 0.4s cubic-bezier(0.25, 1, 0.5, 1); 
+      z-index: 20; 
+    }
+
+    #app-container.show-chat #sidebar { transform: translateX(-30%); opacity: 0; pointer-events: none; }
+    #app-container.show-chat #chat-main { transform: translateX(-100%); }
+
+    /* Glassy Headers */
+    .sidebar-header, .chat-header { 
+      padding: 16px 20px; 
+      background: var(--bg-glass); 
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      display: flex; justify-content: space-between; align-items: center; 
+      border-bottom: 1px solid var(--border-color); z-index: 30; 
+    }
+    
+    .avatar { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; background: linear-gradient(135deg, #3B82F6, #8B5CF6); display: flex; justify-content: center; align-items: center; font-weight: bold; font-size: 20px; color: #fff; flex-shrink: 0; box-shadow: 0 4px 10px rgba(0,0,0,0.2); }
+    
+    .my-id-box, .connect-box { padding: 16px 20px; background: var(--bg-card); border-bottom: 1px solid var(--border-color); }
+    
+    /* Contact List */
+    #chat-list { flex: 1; overflow-y: auto; padding: 8px 0; }
+    .chat-item { padding: 16px 20px; display: flex; align-items: center; gap: 16px; position: relative; transition: background 0.2s; cursor: pointer; }
+    .chat-item:active { background: var(--bg-input); }
+    .chat-item-info { flex: 1; overflow: hidden; }
+    .chat-item-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+    .chat-item-name { font-weight: 600; font-size: 16px; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .chat-item-preview { font-size: 14px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    
+    .unread-badge { background: var(--accent-grad); color: #fff; font-weight: 600; font-size: 12px; padding: 4px 10px; border-radius: 20px; margin-left: 8px; box-shadow: 0 2px 8px var(--accent-glow); }
+    .status-indicator { width: 12px; height: 12px; border-radius: 50%; display: inline-block; border: 2px solid var(--bg-main); }
+    .status-online { background: #10B981; }
+    .status-offline { background: #EF4444; }
+
+    /* Chat Area */
+    .chat-header-user { display: flex; align-items: center; gap: 14px; flex: 1; overflow: hidden; margin-left: 8px; }
+    #messages-viewport { flex: 1; position: relative; overflow: hidden; display: flex; flex-direction: column; background: var(--bg-main); }
+    #messages-list { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; background-size: cover; background-position: center; transition: filter 0.3s ease; }
+    .chat-blurred { filter: blur(20px) !important; pointer-events: none; }
+
+    /* Premium Message Bubbles */
+    .msg-wrapper { display: flex; flex-direction: column; max-width: 82%; position: relative; animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
+    @keyframes slideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    
+    .msg-wrapper.sent { align-self: flex-end; align-items: flex-end; }
+    .msg-wrapper.received { align-self: flex-start; align-items: flex-start; }
+
+    .msg { padding: 14px 18px; border-radius: 22px; font-size: 15px; word-wrap: break-word; line-height: 1.5; box-shadow: 0 4px 15px rgba(0,0,0,0.1); position: relative; }
+    .msg.sent { background: var(--msg-sent); color: #fff; border-bottom-right-radius: 6px; }
+    .msg.received { background: var(--msg-recv); color: var(--text-main); border-bottom-left-radius: 6px; border: 1px solid var(--border-color); }
+    .msg img, .msg video { max-width: 100%; border-radius: 12px; margin-top: 8px; }
+    
+    .msg-actions { display: flex; gap: 16px; margin-top: 8px; opacity: 0.6; padding: 0 8px; }
+    .action-btn { font-size: 15px; cursor: pointer; transition: 0.2s; }
+    .action-btn:active { transform: scale(1.2); opacity: 1; }
+
+    .msg-meta { display: flex; justify-content: flex-end; align-items: center; margin-top: 6px; font-size: 11px; opacity: 0.75; gap: 6px; font-weight: 500; }
+    .msg-status.pending::after { content: '⏱'; }
+    .msg-status.sent::after { content: '✓'; }
+    .msg-status.read::after { content: '✓✓'; color: #00F2FE; }
+
+    /* Glassy Input Area */
+    .chat-input-area { 
+      padding: 12px 16px; 
+      background: var(--bg-glass); 
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      display: flex; gap: 10px; align-items: center; 
+      padding-bottom: max(12px, env(safe-area-inset-bottom)); 
+      border-top: 1px solid var(--border-color);
+    }
+    .chat-input-area input[type="text"] { flex: 1; margin: 0; padding: 16px 20px; border-radius: 30px; background: var(--bg-input); border: 1px solid var(--border-color); box-shadow: inset 0 2px 4px rgba(0,0,0,0.1); }
+    
+    .small-btn { width: auto; padding: 10px 16px; background: var(--bg-input); box-shadow: none; border: 1px solid var(--border-color); margin: 0; font-size: 14px; border-radius: 10px; color: var(--text-main); }
+    .small-btn.red { background: rgba(239, 68, 68, 0.1); color: #EF4444; border-color: rgba(239, 68, 68, 0.3); }
+
+    .icon-btn { width: 44px; height: 44px; background: transparent; color: var(--text-main); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 22px; cursor: pointer; border: none; outline: none; transition: 0.2s; }
+    .icon-btn:active { background: var(--bg-input); transform: scale(0.9); }
+    
+    .send-btn { width: 48px; height: 48px; border-radius: 50%; padding: 0; margin: 0; display: flex; justify-content: center; align-items: center; font-size: 18px; box-shadow: 0 4px 12px var(--accent-glow); }
+
+    /* Modals */
+    .modal-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.7); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); display: flex; justify-content: center; align-items: center; z-index: 100; animation: fadeIn 0.3s; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    
+    .modal-card { background: var(--bg-card); backdrop-filter: blur(20px); border: 1px solid var(--border-color); padding: 30px 24px; border-radius: 24px; width: 90%; max-width: 400px; max-height: 90vh; overflow-y: auto; box-shadow: 0 25px 50px rgba(0,0,0,0.5); }
+    
+    .preset-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 16px 0; }
+    .preset-item { width: 100%; height: 56px; border-radius: 12px; display: flex; justify-content: center; align-items: center; font-size: 24px; background-size: cover; cursor: pointer; transition: 0.2s; border: 2px solid transparent; }
+    .preset-item:active { transform: scale(0.9); }
+    
+    #lock-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); backdrop-filter: blur(12px); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 50; }
+
+    /* --- RESPONSIVE MEDIA QUERIES (TABLETS, PHONES, SMARTWATCHES) --- */
+    
+    /* Standard Mobile Phones */
+    @media (max-width: 600px) {
+      .auth-container { padding: 30px 20px; }
+      .brand-title { font-size: 32px; }
+      input, select, button { padding: 14px; font-size: 14px; }
+    }
+
+    /* Smartwatches & Very Small Devices */
+    @media (max-width: 360px) {
+      .auth-container { padding: 15px 12px; width: 95%; border-radius: 16px; }
+      .brand-title { font-size: 24px; padding-bottom: 8px; }
+      .auth-tabs { margin: 12px 0; padding: 4px; }
+      .tab-btn { padding: 8px; font-size: 12px; }
+      input, select, button { padding: 10px 12px; margin: 6px 0; border-radius: 10px; font-size: 13px; }
+      
+      .sidebar-header, .chat-header { padding: 10px 12px; }
+      .avatar { width: 32px; height: 32px; font-size: 14px; }
+      #active-chat-avatar, #active-chat-avatar-placeholder { width: 32px !important; height: 32px !important; font-size: 14px !important; }
+      
+      .my-id-box, .connect-box { padding: 10px 12px; }
+      .my-id-box input, .connect-box input { padding: 8px 10px !important; font-size: 12px !important; }
+      .small-btn { padding: 8px 12px !important; font-size: 12px; }
+      
+      .chat-item { padding: 10px 12px; gap: 10px; }
+      .chat-item-name { font-size: 14px; }
+      .chat-item-preview { font-size: 12px; }
+      
+      .icon-btn { width: 36px; height: 36px; font-size: 18px; }
+      .send-btn { width: 36px; height: 36px; font-size: 14px; }
+      .chat-input-area { padding: 8px 10px; gap: 6px; }
+      .chat-input-area input[type="text"] { padding: 10px 14px; font-size: 13px; margin: 0; }
+      
+      .msg { padding: 10px 14px; font-size: 13px; border-radius: 16px; }
+      #messages-list { padding: 12px; gap: 12px; }
+      .msg-wrapper { max-width: 90%; }
+      
+      .modal-card { padding: 20px 16px; width: 95%; border-radius: 16px; }
+      .preset-item { height: 44px; font-size: 20px; }
+    }
+
+    /* Fallback for ultra-short smartwatch screens (ensures scrollability) */
+    @media (max-height: 420px) {
+      .auth-container { padding: 15px 12px; max-height: 95vh; overflow-y: auto; box-shadow: none; }
+      .brand-title { font-size: 22px; padding-bottom: 4px; }
+      .modal-card { max-height: 95vh; padding: 15px; }
+      #sidebar { overflow-y: auto; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- AUTH SCREEN -->
+  <div id="auth-screen" class="auth-container">
+    <div class="brand-title">Personal Message</div>
+    <div class="auth-tabs">
+      <button id="tab-signup" class="tab-btn active" onclick="switchAuthTab('signup')">Sign Up</button>
+      <button id="tab-login" class="tab-btn" onclick="switchAuthTab('login')">Log In</button>
+    </div>
+    <input type="text" id="auth-username" placeholder="Username" autocomplete="off">
+    <input type="password" id="auth-password" placeholder="Master Password">
+    <input type="text" id="auth-custom-id" placeholder="Connection ID (Optional)">
+    <button id="auth-btn" onclick="processAuth()">Create Account</button>
+  </div>
+
+  <!-- MAIN APP -->
+  <div id="app-container" class="hidden">
+    
+    <!-- SIDEBAR (CONTACTS) -->
+    <div id="sidebar">
+      <div class="sidebar-header">
+        <div style="display: flex; align-items: center; gap: 14px;">
+          <img id="my-avatar" class="avatar hidden" src="" alt="Avatar">
+          <div id="my-avatar-placeholder" class="avatar">U</div>
+          <div>
+            <strong id="user-display" style="font-size: 17px; font-weight: 600;">User</strong>
+            <small style="font-size: 13px; color: var(--text-muted); display: block;">My Profile</small>
+          </div>
+        </div>
+        <div>
+          <button class="icon-btn" onclick="openSettingsModal()">⚙️</button>
+        </div>
+      </div>
+
+      <div class="my-id-box">
+        <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 8px; font-weight: 500;">Your Connection ID</p>
+        <div style="display: flex; gap: 10px;">
+          <input type="text" id="my-peer-id" readonly style="margin:0; padding: 12px 16px; font-size: 14px; font-family: monospace;" value="Connecting...">
+          <button class="small-btn" style="padding: 12px 20px;" onclick="copyMyId()">Copy</button>
+        </div>
+      </div>
+
+      <div class="connect-box">
+        <div style="display: flex; gap: 10px;">
+          <input type="text" id="connect-peer-id" placeholder="Friend's ID to connect" style="margin:0; padding: 12px 16px; font-size: 14px;">
+          <button class="small-btn" style="padding: 12px 20px;" onclick="connectToPeer()">Add</button>
+        </div>
+      </div>
+
+      <div id="chat-list"></div>
+    </div>
+
+    <!-- MAIN CHAT PANEL -->
+    <div id="chat-main">
+      <div class="chat-header">
+        <button class="icon-btn" onclick="closeChat()" style="margin-right: 4px; font-size: 24px;">‹</button>
+        
+        <div class="chat-header-user">
+          <img id="active-chat-avatar" class="avatar hidden" style="width:40px; height:40px;" src="">
+          <div id="active-chat-avatar-placeholder" class="avatar" style="width:40px; height:40px; font-size: 16px;">?</div>
+          <div style="overflow: hidden;">
+            <span id="active-chat-title" style="font-weight: 600; font-size: 17px; display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden;">Select</span>
+            <small id="active-chat-status" style="font-size: 13px; color: var(--accent-solid); font-weight: 500;"></small>
+          </div>
+        </div>
+        
+        <div style="display: flex; gap: 4px;">
+          <button class="icon-btn" onclick="openWallpaperModal()" title="Wallpaper">🖼️</button>
+          <button class="icon-btn" onclick="toggleChatLock()" title="Lock">🔒</button>
+          <button class="icon-btn" onclick="deleteEntireChat()" title="Clear" style="color: #EF4444;">🗑️</button>
+        </div>
+      </div>
+
+      <div id="messages-viewport">
+        <div id="lock-overlay" class="hidden">
+          <div class="modal-card" style="text-align: center; max-width: 320px;">
+            <div style="font-size: 40px; margin-bottom: 10px;">🔒</div>
+            <h3 style="margin-bottom: 8px; font-size: 20px;">Chat Locked</h3>
+            <p style="font-size: 14px; margin-bottom: 24px; color: var(--text-muted);">Enter password to view</p>
+            <input type="password" id="unlock-pass-input" placeholder="Password">
+            <button onclick="unlockCurrentChat()">Unlock</button>
+          </div>
+        </div>
+        <div id="messages-list"></div>
+      </div>
+
+      <!-- INPUT AREA -->
+      <div class="chat-input-area">
+        <label class="icon-btn" style="background: var(--bg-input); width: 48px; height: 48px; border-radius: 24px;">
+          📎 <input type="file" accept="image/*, video/*, audio/*, .pdf, .zip" id="file-input" class="hidden" onchange="handleFileSelect(this.files[0])">
+        </label>
+        <input type="text" id="msg-input" placeholder="Type a message..." oninput="handleTypingInput()" onkeypress="if(event.key==='Enter') sendTextMessage()">
+        <button class="send-btn" onclick="sendTextMessage()">➤</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SETTINGS MODAL -->
+  <div id="settings-modal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <h3 class="brand-title" style="margin-bottom: 20px; font-size: 32px; text-align: center;">Settings</h3>
+      
+      <label style="font-size: 14px; font-weight: 500; color: var(--text-muted);">App Theme</label>
+      <select id="theme-selector" onchange="changeTheme(this.value)">
+        <option value="dark">Premium Dark</option>
+        <option value="light">Clean Light</option>
+      </select>
+      
+      <label style="font-size: 14px; font-weight: 500; color: var(--text-muted); margin-top: 16px; display: block;">Display Name</label>
+      <input type="text" id="settings-username-input" placeholder="Change Username">
+      
+      <label style="font-size: 14px; font-weight: 500; color: var(--text-muted); margin-top: 16px; display: block;">Profile Avatar</label>
+      <div class="preset-grid" id="avatar-presets"></div>
+      <input type="file" accept="image/*" onchange="uploadCustomAvatar(this.files[0])" style="font-size: 13px; padding: 12px;">
+      
+      <div style="margin-top: 24px; display: flex; flex-direction: column; gap: 12px;">
+        <button onclick="saveAccountSettings()">Save Changes</button>
+        <button class="small-btn red" style="padding: 16px; width: 100%; border-radius: 14px;" onclick="logout()">Log Out</button>
+        <button class="small-btn" style="padding: 16px; width: 100%; border-radius: 14px;" onclick="closeSettingsModal()">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- WALLPAPER MODAL -->
+  <div id="wallpaper-modal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <h3 style="margin-bottom: 20px; text-align: center; font-size: 22px;">Chat Wallpaper</h3>
+      <div class="preset-grid" id="wallpaper-presets"></div>
+      
+      <label style="font-size: 14px; font-weight: 500; color: var(--text-muted); margin-top: 16px; display: block;">Custom Image</label>
+      <input type="file" accept="image/*" id="wallpaper-file-input" onchange="uploadCustomWallpaper(this.files[0])" style="font-size: 13px; padding: 12px;">
+      
+      <div style="margin-top: 24px; display: flex; flex-direction: column; gap: 12px;">
+        <button class="small-btn red" style="padding: 16px; width: 100%; border-radius: 14px;" onclick="clearWallpaper()">Remove Wallpaper</button>
+        <button class="small-btn" style="padding: 16px; width: 100%; border-radius: 14px;" onclick="closeWallpaperModal()">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let db = null; let currentUser = null; let currentUserAvatar = null; let customPeerId = null;
+    let peer = null; let connections = {}; let contactsMap = {}; let activePeerId = null;
+    let currentAuthMode = 'signup'; let typingTimeout = null; let reconnectInterval = null; 
+
+    // Auto-Login Implementation 
+    window.addEventListener("DOMContentLoaded", () => {
+      const authData = localStorage.getItem("pm_auth_data");
+      if (authData) {
+        try {
+          const { user, pass, customId } = JSON.parse(authData);
+          document.getElementById("auth-username").value = user;
+          document.getElementById("auth-password").value = pass;
+          if (customId) document.getElementById("auth-custom-id").value = customId;
+          switchAuthTab('login');
+          processAuth();
+        } catch (e) {}
+      }
+    });
+
+    const PRELOADED_AVATARS = ['🐼', '🦊', '🐱', '🚀', '👑', '⚡', '🎨', '🤖'];
+    const PRELOADED_WALLPAPERS = [
+      { name: 'Dark Grid', value: 'radial-gradient(rgba(255,255,255,0.1) 1px, transparent 1px) 0 0/20px 20px, var(--bg-main)' },
+      { name: 'Sunset Gradient', value: 'linear-gradient(135deg, #2A0845, #6441A5)' },
+      { name: 'Ocean', value: 'linear-gradient(135deg, #09203F, #537895)' },
+      { name: 'Midnight', value: 'linear-gradient(135deg, #000000, #1a1a2e)' }
+    ];
+
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open("PersonalMessageAppPremium", 1);
+        req.onupgradeneeded = (e) => {
+          const database = e.target.result;
+          if (!database.objectStoreNames.contains("users")) database.createObjectStore("users", { keyPath: "username" });
+          if (!database.objectStoreNames.contains("contacts")) database.createObjectStore("contacts", { keyPath: "peerId" });
+          if (!database.objectStoreNames.contains("messages")) {
+            const msgStore = database.createObjectStore("messages", { keyPath: "msgId" });
+            msgStore.createIndex("peerId", "peerId", { unique: false });
+          }
+          if (!database.objectStoreNames.contains("settings")) database.createObjectStore("settings", { keyPath: "peerId" });
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function switchAuthTab(mode) {
+      currentAuthMode = mode;
+      document.getElementById("tab-signup").className = `tab-btn ${mode === 'signup' ? 'active' : ''}`;
+      document.getElementById("tab-login").className = `tab-btn ${mode === 'login' ? 'active' : ''}`;
+      document.getElementById("auth-btn").innerText = mode === 'signup' ? 'Create Account' : 'Log In';
+    }
+
+    async function processAuth() {
+      const user = document.getElementById("auth-username").value.trim();
+      const pass = document.getElementById("auth-password").value;
+      const customId = document.getElementById("auth-custom-id").value.trim();
+      if (!user || !pass) return alert("Fill in required fields.");
+
+      db = await openDB();
+      const tx = db.transaction("users", "readwrite");
+      const store = tx.objectStore("users");
+
+      if (currentAuthMode === 'signup') {
+        const finalPeerId = customId || (user + "-" + Math.random().toString(36).substring(2, 6));
+        store.add({ username: user, pass: pass, avatar: '🐼', customPeerId: finalPeerId });
+        currentUser = user; currentUserAvatar = '🐼'; customPeerId = finalPeerId;
+        localStorage.setItem("pm_auth_data", JSON.stringify({ user, pass, customId: finalPeerId })); 
+        startApp();
+      } else {
+        const req = store.get(user);
+        req.onsuccess = () => {
+          const u = req.result;
+          if (u && u.pass === pass) {
+            if (!u.customPeerId) {
+                u.customPeerId = user + "-" + Math.random().toString(36).substring(2, 6);
+                store.put(u);
+            }
+            currentUser = u.username; currentUserAvatar = u.avatar; customPeerId = u.customPeerId;
+            localStorage.setItem("pm_auth_data", JSON.stringify({ user, pass, customId: u.customPeerId })); 
+            startApp();
+          } else {
+            alert("Invalid credentials.");
+            localStorage.removeItem("pm_auth_data");
+          }
+        };
+      }
+    }
+
+    function startApp() {
+      document.getElementById("auth-screen").classList.add("hidden");
+      document.getElementById("app-container").classList.remove("hidden");
+      document.getElementById("user-display").innerText = currentUser;
+      updateUserAvatarUI();
+      initWebRTC();
+      loadContactsList();
+      renderPresetAvatars();
+      renderPresetWallpapers();
+      requestNotificationPermission(); // Request system notification permissions on login
+      reconnectInterval = setInterval(attemptPendingConnections, 5000); 
+    }
+
+    // --- SYSTEM NOTIFICATIONS & AUDIO SYSTEM ---
+    function requestNotificationPermission() {
+      if ("Notification" in window && Notification.permission !== "granted" && Notification.permission !== "denied") {
+        Notification.requestPermission();
+      }
+    }
+
+    function playNotificationTone() {
+      try {
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(587.33, audioCtx.currentTime); // D5
+        osc.frequency.setValueAtTime(880, audioCtx.currentTime + 0.1); // A5
+        gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.35);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.35);
+      } catch (e) {}
+    }
+
+    function showSystemNotification(peerId, payload) {
+      // Vibrate smartwatches and smartphones
+      if ("vibrate" in navigator) {
+        navigator.vibrate([150, 75, 150]);
+      }
+      playNotificationTone();
+
+      if (!("Notification" in window) || Notification.permission !== "granted") return;
+
+      const senderName = contactsMap[peerId]?.displayName || peerId;
+      let bodyText = payload.content;
+      if (payload.type === 'image') bodyText = '📷 Sent an image';
+      else if (payload.type === 'video') bodyText = '🎥 Sent a video';
+      else if (payload.type === 'audio') bodyText = '🎵 Sent an audio note';
+      else if (payload.type === 'file') bodyText = `📁 Sent a file: ${payload.fileName || ''}`;
+
+      const notif = new Notification(senderName, {
+        body: bodyText,
+        icon: contactsMap[peerId]?.avatar && contactsMap[peerId].avatar.length > 5 ? contactsMap[peerId].avatar : undefined,
+        tag: peerId,
+        renotify: true
+      });
+
+      notif.onclick = () => {
+        window.focus();
+        selectChat(peerId);
+        notif.close();
+      };
+    }
+
+    function changeTheme(themeName) { document.documentElement.setAttribute("data-theme", themeName); }
+    function updateUserAvatarUI() {
+      const imgEl = document.getElementById("my-avatar");
+      const phEl = document.getElementById("my-avatar-placeholder");
+      if (currentUserAvatar && currentUserAvatar.length > 5) {
+        imgEl.src = currentUserAvatar; imgEl.classList.remove("hidden"); phEl.classList.add("hidden");
+      } else {
+        phEl.innerText = currentUserAvatar || currentUser.charAt(0).toUpperCase();
+        phEl.classList.remove("hidden"); imgEl.classList.add("hidden");
+      }
+    }
+    
+    function logout() { 
+      localStorage.removeItem("pm_auth_data");
+      location.reload(); 
+    }
+
+    function initWebRTC() {
+      const peerId = customPeerId || (currentUser + "-" + Math.random().toString(36).substring(2, 6));
+      peer = new Peer(peerId);
+      peer.on("open", (id) => { document.getElementById("my-peer-id").value = id; });
+      peer.on("connection", (conn) => registerConnection(conn));
+    }
+
+    function copyMyId() { 
+      const idField = document.getElementById("my-peer-id");
+      idField.select();
+      document.execCommand("copy");
+      alert("ID Copied!"); 
+    }
+
+    function connectToPeer(targetIdOverride = null) {
+      const targetId = targetIdOverride || document.getElementById("connect-peer-id").value.trim();
+      if (!targetId || targetId === peer.id) return;
+      if (connections[targetId] && connections[targetId].open) return; 
+      
+      const conn = peer.connect(targetId);
+      registerConnection(conn);
+      if(!targetIdOverride) document.getElementById("connect-peer-id").value = "";
+    }
+
+    function attemptPendingConnections() {
+      Object.keys(contactsMap).forEach(targetId => {
+        if (!connections[targetId] || !connections[targetId].open) {
+          connectToPeer(targetId);
+        }
+      });
+    }
+
+    function registerConnection(conn) {
+      const targetPeer = conn.peer;
+      connections[targetPeer] = conn;
+
+      conn.on("open", () => {
+        conn.send({ type: "handshake", senderName: currentUser, avatar: currentUserAvatar });
+        saveContact(targetPeer, { displayName: targetPeer });
+        renderContactsList(); 
+        sendPendingMessages(targetPeer); 
+      });
+
+      conn.on("close", () => { delete connections[targetPeer]; renderContactsList(); });
+      conn.on("error", () => { delete connections[targetPeer]; renderContactsList(); });
+
+      conn.on("data", (data) => {
+        if (data.type === "handshake") {
+          saveContact(targetPeer, { displayName: data.senderName, avatar: data.avatar });
+          if(activePeerId === targetPeer) selectChat(targetPeer); 
+        } else if (data.action === "typing") {
+          if (contactsMap[targetPeer]) contactsMap[targetPeer].isTyping = data.isTyping;
+          renderContactsList();
+          if (activePeerId === targetPeer) {
+             document.getElementById("active-chat-status").innerText = data.isTyping ? "Typing..." : "Online";
+          }
+        } else if (data.type === "read_all") {
+          markAllMessagesAsRead(targetPeer);
+        } else if (data.type === "delete_msg") {
+          handleIncomingDelete(data.msgId);
+        } else if (data.type === "edit_msg") {
+          handleIncomingEdit(data.msgId, data.newContent);
+        } else if (data.type === "msg_ack") {
+          handleIncomingAck(targetPeer, data.msgId);
+        } else {
+          saveAndDisplayMessage(targetPeer, data, "received");
+          // ACK system ensures messages are confirmed delivered before modifying sender's screen.
+          if(conn.open) conn.send({ type: "msg_ack", msgId: data.msgId });
+        }
+      });
+    }
+
+    function handleIncomingAck(peerId, msgId) {
+      const tx = db.transaction("messages", "readwrite");
+      const store = tx.objectStore("messages");
+      store.get(msgId).onsuccess = (e) => {
+        const record = e.target.result;
+        if (record && record.data.status === "pending") {
+          record.data.status = "sent";
+          store.put(record);
+          if (activePeerId === peerId) renderMessage(record.data, record.dir);
+        }
+      };
+    }
+
+    function deleteMessageForEveryone(msgId) {
+      if (!confirm("Delete this message for everyone?")) return;
+      if (connections[activePeerId] && connections[activePeerId].open) {
+        connections[activePeerId].send({ type: "delete_msg", msgId: msgId });
+      }
+      handleIncomingDelete(msgId);
+    }
+
+    function editMessageForEveryone(msgId) {
+      const newText = prompt("Enter new message:");
+      if (!newText || newText.trim() === "") return;
+      if (connections[activePeerId] && connections[activePeerId].open) {
+        connections[activePeerId].send({ type: "edit_msg", msgId: msgId, newContent: newText });
+      }
+      handleIncomingEdit(msgId, newText);
+    }
+
+    function handleIncomingDelete(msgId) {
+      const tx = db.transaction("messages", "readwrite");
+      const store = tx.objectStore("messages");
+      store.get(msgId).onsuccess = (e) => {
+        const record = e.target.result;
+        if (record) {
+          record.data.isDeleted = true;
+          record.data.content = "🚫 This message was deleted";
+          store.put(record);
+          if (activePeerId === record.peerId) renderMessage(record.data, record.dir);
+        }
+      };
+    }
+
+    function handleIncomingEdit(msgId, newContent) {
+      const tx = db.transaction("messages", "readwrite");
+      const store = tx.objectStore("messages");
+      store.get(msgId).onsuccess = (e) => {
+        const record = e.target.result;
+        if (record) {
+          record.data.isEdited = true;
+          record.data.content = newContent;
+          store.put(record);
+          if (activePeerId === record.peerId) renderMessage(record.data, record.dir); 
+        }
+      };
+    }
+
+    async function saveContact(peerId, info = {}) {
+      const tx = db.transaction("contacts", "readwrite");
+      const store = tx.objectStore("contacts");
+      const req = store.get(peerId);
+
+      req.onsuccess = () => {
+        const existing = req.result || { peerId: peerId, unreadCount: 0 };
+        const updated = {
+          peerId: peerId,
+          displayName: info.displayName || existing.displayName || peerId,
+          avatar: info.avatar !== undefined ? info.avatar : existing.avatar,
+          lastMsg: info.lastMsg !== undefined ? info.lastMsg : existing.lastMsg,
+          unreadCount: info.unreadCount !== undefined ? info.unreadCount : existing.unreadCount
+        };
+        store.put(updated);
+        contactsMap[peerId] = { ...updated, isTyping: false };
+        renderContactsList();
+      };
+    }
+
+    function loadContactsList() {
+      const tx = db.transaction("contacts", "readonly");
+      tx.objectStore("contacts").getAll().onsuccess = (e) => {
+        e.target.result.forEach(c => contactsMap[c.peerId] = { ...c, isTyping: false });
+        renderContactsList();
+      };
+    }
+
+    function renderContactsList() {
+      const list = document.getElementById("chat-list");
+      list.innerHTML = "";
+      Object.keys(contactsMap).forEach(peerId => {
+        const c = contactsMap[peerId];
+        const isOnline = connections[peerId] && connections[peerId].open;
+        const div = document.createElement("div");
+        div.className = `chat-item`;
+        div.onclick = () => selectChat(peerId);
+
+        const avatarHtml = c.avatar && c.avatar.length > 5 
+          ? `<img class="avatar" src="${c.avatar}">` 
+          : `<div class="avatar">${c.avatar || c.displayName.charAt(0)}</div>`;
+
+        div.innerHTML = `
+          ${avatarHtml}
+          <div class="chat-item-info">
+            <div class="chat-item-top">
+              <span class="chat-item-name">${c.displayName}</span>
+              <span class="status-indicator ${isOnline ? 'status-online' : 'status-offline'}"></span>
+            </div>
+            <div class="chat-item-preview">${c.isTyping ? '<i style="color:var(--accent-solid)">typing...</i>' : (c.lastMsg || '')}</div>
+          </div>
+          ${c.unreadCount > 0 ? `<span class="unread-badge">${c.unreadCount}</span>` : ''}
+        `;
+        list.appendChild(div);
+      });
+    }
+
+    async function selectChat(peerId) {
+      activePeerId = peerId;
+      document.getElementById('app-container').classList.add('show-chat');
+      
+      if (contactsMap[peerId]) { contactsMap[peerId].unreadCount = 0; saveContact(peerId, { unreadCount: 0 }); }
+
+      const c = contactsMap[peerId];
+      document.getElementById("active-chat-title").innerText = c?.displayName || peerId;
+      const isOnline = connections[peerId] && connections[peerId].open;
+      document.getElementById("active-chat-status").innerText = isOnline ? "Online" : "Offline";
+      
+      const imgEl = document.getElementById("active-chat-avatar");
+      const phEl = document.getElementById("active-chat-avatar-placeholder");
+      if (c && c.avatar && c.avatar.length > 5) {
+        imgEl.src = c.avatar; imgEl.classList.remove("hidden"); phEl.classList.add("hidden");
+      } else {
+        phEl.innerText = c?.avatar || (c ? c.displayName.charAt(0).toUpperCase() : '?');
+        phEl.classList.remove("hidden"); imgEl.classList.add("hidden");
+      }
+      
+      renderContactsList(); loadWallpaper(); checkChatLockState();
+
+      if (isOnline) { connections[peerId].send({ type: "read_all" }); }
+    }
+
+    function closeChat() {
+      document.getElementById('app-container').classList.remove('show-chat');
+      activePeerId = null;
+    }
+
+    function checkChatLockState() {
+      const list = document.getElementById("messages-list");
+      const overlay = document.getElementById("lock-overlay");
+      const tx = db.transaction("settings", "readonly");
+      tx.objectStore("settings").get(activePeerId).onsuccess = (e) => {
+        const record = e.target.result;
+        loadChatHistory();
+        if (record && record.isLocked) { list.classList.add("chat-blurred"); overlay.classList.remove("hidden"); }
+        else { list.classList.remove("chat-blurred"); overlay.classList.add("hidden"); }
+      };
+    }
+
+    function unlockCurrentChat() {
+      const pass = document.getElementById("unlock-pass-input").value;
+      const tx = db.transaction("settings", "readonly");
+      tx.objectStore("settings").get(activePeerId).onsuccess = (e) => {
+        if (e.target.result && e.target.result.lockPassword === pass) {
+          document.getElementById("messages-list").classList.remove("chat-blurred");
+          document.getElementById("lock-overlay").classList.add("hidden");
+          document.getElementById("unlock-pass-input").value = ""; 
+        } else alert("Incorrect password!");
+      };
+    }
+
+    function toggleChatLock() {
+      if (!activePeerId) return alert("Select chat first");
+      const pass = prompt("Set password to lock this chat:");
+      if (!pass) return;
+      const tx = db.transaction("settings", "readwrite");
+      tx.objectStore("settings").put({ peerId: activePeerId, isLocked: true, lockPassword: pass });
+      alert("Chat locked!"); checkChatLockState();
+    }
+
+    function renderPresetWallpapers() {
+      const grid = document.getElementById("wallpaper-presets"); grid.innerHTML = "";
+      PRELOADED_WALLPAPERS.forEach(w => {
+        const d = document.createElement("div"); d.className = "preset-item"; d.style.background = w.value;
+        d.onclick = () => applyWallpaperValue(w.value); grid.appendChild(d);
+      });
+    }
+    function renderPresetAvatars() {
+      const grid = document.getElementById("avatar-presets"); grid.innerHTML = "";
+      PRELOADED_AVATARS.forEach(a => {
+        const d = document.createElement("div"); d.className = "preset-item"; d.innerText = a;
+        d.onclick = () => { currentUserAvatar = a; updateUserAvatarUI(); }; grid.appendChild(d);
+      });
+    }
+    function applyWallpaperValue(val) {
+      document.getElementById("messages-list").style.background = val;
+      const tx = db.transaction("settings", "readwrite");
+      tx.objectStore("settings").put({ peerId: activePeerId, wallpaper: val });
+      closeWallpaperModal();
+    }
+    function uploadCustomWallpaper(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => applyWallpaperValue(`url(${e.target.result})`); reader.readAsDataURL(file);
+    }
+    function loadWallpaper() {
+      const tx = db.transaction("settings", "readonly");
+      tx.objectStore("settings").get(activePeerId).onsuccess = (e) => {
+        document.getElementById("messages-list").style.background = (e.target.result && e.target.result.wallpaper) ? e.target.result.wallpaper : "none";
+      };
+    }
+    function clearWallpaper() { applyWallpaperValue("none"); }
+    function openWallpaperModal() { document.getElementById("wallpaper-modal").classList.remove("hidden"); }
+    function closeWallpaperModal() { document.getElementById("wallpaper-modal").classList.add("hidden"); }
+
+    function handleTypingInput() {
+      if (!activePeerId || !connections[activePeerId]) return;
+      if (connections[activePeerId].open) {
+        connections[activePeerId].send({ action: "typing", isTyping: true });
+        clearTimeout(typingTimeout);
+        typingTimeout = setTimeout(() => {
+          if (connections[activePeerId] && connections[activePeerId].open) connections[activePeerId].send({ action: "typing", isTyping: false });
+        }, 1500);
+      }
+    }
+
+    function handleFileSelect(file) {
+      if (!file) return;
+      if (!activePeerId) return alert("Select a chat first.");
+      if (file.size > 2 * 1024 * 1024) return alert("Limit is 2MB for direct send.");
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        const base64 = e.target.result;
+        let msgType = "file";
+        if (file.type.startsWith("image/")) msgType = "image";
+        else if (file.type.startsWith("video/")) msgType = "video";
+        else if (file.type.startsWith("audio/")) msgType = "audio";
+        
+        const isConnected = connections[activePeerId] && connections[activePeerId].open;
+        const payload = { msgId: Date.now().toString(), type: msgType, content: base64, fileName: file.name, timestamp: Date.now(), status: "pending" };
+        if (isConnected) connections[activePeerId].send(payload);
+        await saveAndDisplayMessage(activePeerId, payload, "sent");
+        document.getElementById("file-input").value = "";
+      };
+      reader.readAsDataURL(file);
+    }
+
+    async function sendTextMessage() {
+      const input = document.getElementById("msg-input");
+      const text = input.value.trim();
+      if (!text || !activePeerId) return;
+
+      const isConnected = connections[activePeerId] && connections[activePeerId].open;
+      const payload = { msgId: Date.now().toString(), type: "text", content: text, timestamp: Date.now(), status: "pending" };
+      if (isConnected) connections[activePeerId].send(payload);
+      
+      await saveAndDisplayMessage(activePeerId, payload, "sent");
+      input.value = "";
+    }
+
+    function sendPendingMessages(peerId) {
+      const tx = db.transaction("messages", "readonly");
+      const store = tx.objectStore("messages");
+      store.index("peerId").openCursor(IDBKeyRange.only(peerId)).onsuccess = (e) => {
+        const cursor = e.target.result;
+        if (cursor) {
+          const record = cursor.value;
+          if (record.dir === "sent" && record.data.status === "pending") {
+            if(connections[peerId] && connections[peerId].open) {
+              connections[peerId].send(record.data);
+            }
+          }
+          cursor.continue();
+        }
+      };
+    }
+
+    async function saveAndDisplayMessage(targetPeerId, payload, dir) {
+      const tx = db.transaction("messages", "readwrite");
+      tx.objectStore("messages").put({ msgId: payload.msgId, peerId: targetPeerId, dir: dir, data: payload, timestamp: payload.timestamp });
+      
+      const isCurrent = targetPeerId === activePeerId;
+      const currentUnread = contactsMap[targetPeerId]?.unreadCount || 0;
+      const unread = (!isCurrent && dir === "received") ? currentUnread + 1 : 0;
+      let previewTxt = payload.isDeleted ? "🚫 Deleted" : (payload.type === "text" ? payload.content : `[${payload.type}]`);
+      saveContact(targetPeerId, { lastMsg: previewTxt, unreadCount: unread });
+
+      // Trigger notification & chime when minimized or chatting elsewhere
+      if (dir === "received") {
+        if (document.hidden || !isCurrent) {
+          showSystemNotification(targetPeerId, payload);
+        }
+      }
+
+      if (isCurrent) {
+        renderMessage(payload, dir);
+        if (dir === "received" && connections[targetPeerId] && connections[targetPeerId].open) connections[targetPeerId].send({ type: "read_all" });
+      }
+    }
+
+    function loadChatHistory() {
+      const list = document.getElementById("messages-list"); list.innerHTML = "";
+      const tx = db.transaction("messages", "readonly");
+      tx.objectStore("messages").index("peerId").getAll(activePeerId).onsuccess = (e) => {
+        e.target.result.sort((a,b) => a.timestamp - b.timestamp).forEach(rec => renderMessage(rec.data, rec.dir));
+      };
+    }
+
+    function renderMessage(payload, dir) {
+      const list = document.getElementById("messages-list");
+      let wrapper = document.getElementById("wrapper-" + payload.msgId);
+      
+      if (!wrapper) {
+        wrapper = document.createElement("div");
+        wrapper.id = "wrapper-" + payload.msgId;
+        wrapper.className = `msg-wrapper ${dir}`;
+        list.appendChild(wrapper);
+      }
+      
+      let statusHtml = "";
+      if (dir === "sent") {
+        statusHtml = `<span class="msg-status ${payload.status}"></span>`;
+      }
+      const timeStr = new Date(payload.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      
+      let contentHtml = payload.content;
+      if (payload.isDeleted) {
+        contentHtml = `<i style="color: var(--text-muted)">🚫 This message was deleted</i>`;
+      } else {
+        if (payload.isEdited) contentHtml += ` <span style="font-size:11px; opacity:0.6; display:block; margin-top:4px;">(edited)</span>`;
+        if (payload.type === "image") contentHtml = `<img src="${payload.content}" alt="image"><div style="margin-top:6px; text-align: right;"><a href="${payload.content}" download="${payload.fileName || 'image.png'}" style="color: inherit; font-size: 13px; font-weight: 600; text-decoration: underline;">⬇️ Download</a></div>`;
+        else if (payload.type === "video") contentHtml = `<video src="${payload.content}" controls></video><div style="margin-top:6px; text-align: right;"><a href="${payload.content}" download="${payload.fileName || 'video.mp4'}" style="color: inherit; font-size: 13px; font-weight: 600; text-decoration: underline;">⬇️ Download</a></div>`;
+        else if (payload.type === "audio") contentHtml = `<audio src="${payload.content}" controls></audio><div style="margin-top:6px; text-align: right;"><a href="${payload.content}" download="${payload.fileName || 'audio.mp3'}" style="color: inherit; font-size: 13px; font-weight: 600; text-decoration: underline;">⬇️ Download</a></div>`;
+        else if (payload.type === "file") contentHtml = `<a href="${payload.content}" download="${payload.fileName}" style="color: inherit; text-decoration: underline; font-weight:600;">📁 Download ${payload.fileName}</a>`;
+      }
+
+      let actionsHtml = "";
+      if (dir === "sent" && !payload.isDeleted) {
+        actionsHtml = `
+          <div class="msg-actions">
+            ${payload.type === 'text' ? `<span class="action-btn" onclick="editMessageForEveryone('${payload.msgId}')" title="Edit">✏️</span>` : ''}
+            <span class="action-btn" onclick="deleteMessageForEveryone('${payload.msgId}')" title="Delete">🗑️</span>
+          </div>
+        `;
+      }
+
+      wrapper.innerHTML = `
+        <div class="msg ${dir}">
+          ${contentHtml}
+          <div class="msg-meta">
+            <span>${timeStr}</span>
+            ${statusHtml}
+          </div>
+        </div>
+        ${actionsHtml}
+      `;
+      list.scrollTop = list.scrollHeight;
+    }
+
+    function markAllMessagesAsRead(peerId) {
+      const tx = db.transaction("messages", "readwrite");
+      const store = tx.objectStore("messages");
+      store.index("peerId").openCursor(IDBKeyRange.only(peerId)).onsuccess = (e) => {
+        const cursor = e.target.result;
+        if (cursor) {
+          const record = cursor.value;
+          if (record.dir === "sent" && record.data.status !== "read") {
+            record.data.status = "read";
+            cursor.update(record);
+            if (activePeerId === peerId) renderMessage(record.data, record.dir); 
+          }
+          cursor.continue();
+        }
+      };
+    }
+
+    function deleteEntireChat() {
+      if (!activePeerId || !confirm("Delete entire chat history locally?")) return;
+      const tx = db.transaction("messages", "readwrite");
+      const store = tx.objectStore("messages");
+      store.index("peerId").openCursor(IDBKeyRange.only(activePeerId)).onsuccess = (e) => {
+        const cursor = e.target.result;
+        if (cursor) { store.delete(cursor.primaryKey); cursor.continue(); } 
+        else { loadChatHistory(); saveContact(activePeerId, { lastMsg: "" }); }
+      };
+    }
+
+    function openSettingsModal() { document.getElementById("settings-modal").classList.remove("hidden"); }
+    function closeSettingsModal() { document.getElementById("settings-modal").classList.add("hidden"); }
+    function uploadCustomAvatar(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => { currentUserAvatar = e.target.result; updateUserAvatarUI(); };
+      reader.readAsDataURL(file);
+    }
+    function saveAccountSettings() {
+      const newName = document.getElementById("settings-username-input").value.trim();
+      if (newName) currentUser = newName;
+      const tx = db.transaction("users", "readwrite");
+      tx.objectStore("users").put({ username: currentUser, avatar: currentUserAvatar });
+      document.getElementById("user-display").innerText = currentUser;
+      closeSettingsModal();
+    }
+  </script>
+</body>
+</html>
